@@ -1,0 +1,13 @@
+accuracy: 0.5322
+precision: 0.5333
+recall: 0.8340
+f1: 0.6506
+roc_auc: 0.5234
+confusion_matrix:
+[[134706 531282]
+ [120793 607064]]
+
+balanced_accuracy: 0.5182
+pearson_corr: 0.0469
+spearman_corr: 0.1398
+sharpe_ratio: 2.1108
