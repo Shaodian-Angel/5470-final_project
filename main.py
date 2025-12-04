@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import os
 
-from preprocessor import load_data
+from preprocessing import load_data
 from cnn import ConvNet
 from train import train_model
 from test import test_model
