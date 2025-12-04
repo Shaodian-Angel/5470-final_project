@@ -4,7 +4,7 @@ import csv
 
 import torch
 
-from utils import correct_num, setup_logger
+from utils import count_correct, setup_logger
 
 
 class EarlyStopping:
@@ -162,7 +162,7 @@ def train_model(
 
             batch_size = target.size(0)
             train_total_loss += loss.item() * batch_size
-            train_total_correct += correct_num(output, target)
+            train_total_correct += count_correct(output, target)
             train_total_samples += batch_size
 
         # ----- Validation phase -----
@@ -181,7 +181,7 @@ def train_model(
 
                 batch_size = target.size(0)
                 valid_total_loss += loss.item() * batch_size
-                valid_total_correct += correct_num(output, target)
+                valid_total_correct += count_correct(output, target)
                 valid_total_samples += batch_size
 
         # Epoch-level averages

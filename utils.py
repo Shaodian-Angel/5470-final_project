@@ -8,44 +8,26 @@ from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_sc
 
 def setup_logger(name, log_file, level=logging.INFO):
     logger = logging.getLogger(name)
-    if not logger.hasHandlers():
-        os.makedirs(os.path.dirname(log_file), exist_ok=True)
-        
-        logger.setLevel(level)
-        handler = logging.FileHandler(log_file)
-        formatter = logging.Formatter('%(message)s')
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
+    for h in logger.handlers:
+        if isinstance(h, logging.FileHandler) and getattr(h, "baseFilename", None) == os.path.abspath(log_file):
+            return logger
+
+    dirpath = os.path.dirname(log_file)
+    if dirpath:
+        os.makedirs(dirpath, exist_ok=True)
+
+    logger.setLevel(level)
+    logger.propagate = False
+
+    handler = logging.FileHandler(log_file)
+    handler.setLevel(level)
+    handler.setFormatter(logging.Formatter('%(message)s'))
+    logger.addHandler(handler)
     return logger
 
+
 '''evaluation metrics'''
-def correct_num(outputs, labels):
-    with torch.no_grad():
-        _, predicted = torch.max(outputs, dim=1)
-        correct = (predicted == labels).sum().item()
-        return correct
-
-def relativeError(pred_val, true_val):
-    pred_val = np.array(pred_val)
-    true_val = np.array(true_val)
-      
-    both_zeros = (pred_val == 0) & (true_val == 0)
-    
-    relative_error = np.zeros_like(pred_val, dtype=float)
-    
-    non_zero_indices = ~both_zeros
-    relative_error[non_zero_indices] = 2 * (pred_val[non_zero_indices] - true_val[non_zero_indices]) / (np.abs(pred_val[non_zero_indices]) + np.abs(true_val[non_zero_indices]))
-    
-    return relative_error
-
-def sharpe_ratio(returns, risk_free_rate=0):
-    mean_return = np.mean(returns)
-    std_return = np.std(returns)
-    if std_return == 0:
-        return 0
-    return (mean_return - risk_free_rate) / std_return
-
-def compute_metrics(y_true, y_pred, y_scores=None):
+def evaluation_metrics(y_true, y_pred, y_scores=None):
     if y_scores is not None:
         metrics = {
         'accuracy': accuracy_score(y_true, y_pred),
@@ -69,6 +51,73 @@ def compute_metrics(y_true, y_pred, y_scores=None):
         'sharpe_ratio': sharpe_ratio(y_pred)
         }
     return metrics
+
+def count_correct(outputs, labels):
+    """
+    Count correct predictions.
+    - outputs: model outputs (logits or probabilities), tensor with shape (N, C) or (N,)
+    - labels: ground-truth labels, tensor with shape (N,)
+    Returns integer number of correct predictions.
+    """
+    with torch.no_grad():
+        if outputs.ndim > 1:
+            predicted = torch.argmax(outputs, dim=1)
+        else:
+            predicted = outputs.to(torch.long)
+        predicted = predicted.to(labels.device)
+        correct = (predicted == labels).sum().item()
+        return int(correct)
+
+
+def relativeError(pred_val, true_val):
+    """
+    Symmetric relative error:
+      2 * (pred - true) / (|pred| + |true|)
+    Handles arrays, lists, scalars, and torch tensors. When both pred and true are zero,
+    the relative error is defined as 0 for that element.
+    Returns a numpy array of floats (same shape as inputs).
+    """
+    if isinstance(pred_val, torch.Tensor):
+        pred = pred_val.cpu().numpy()
+    else:
+        pred = np.array(pred_val, copy=False)
+
+    if isinstance(true_val, torch.Tensor):
+        true = true_val.cpu().numpy()
+    else:
+        true = np.array(true_val, copy=False)
+
+    # Broadcast to common shape
+    pred, true = np.broadcast_arrays(pred, true)
+
+    both_zeros = (pred == 0) & (true == 0)
+    denom = np.abs(pred) + np.abs(true)
+    # Avoid division by zero by using where clause
+    rel_err = np.zeros_like(pred, dtype=float)
+    non_zero = denom != 0
+    rel_err[non_zero] = 2 * (pred[non_zero] - true[non_zero]) / denom[non_zero]
+    return rel_err
+
+
+def sharpe_ratio(returns, risk_free_rate=0):
+    """
+    Compute Sharpe ratio: (mean(return) - risk_free_rate) / std(return).
+    Accepts lists, numpy arrays, or torch tensors. Returns a float; returns 0 if
+    standard deviation is zero or input is empty.
+    """
+    if isinstance(returns, torch.Tensor):
+        arr = returns.cpu().numpy()
+    else:
+        arr = np.array(returns, dtype=float, copy=False)
+
+    if arr.size == 0:
+        return 0.0
+
+    mean_return = float(np.mean(arr))
+    std_return = float(np.std(arr))
+    if std_return == 0.0:
+        return 0.0
+    return (mean_return - float(risk_free_rate)) / std_return
 
 '''plot'''
 def plot_losses(working_dir, log_filename="losses.log", plot_filename="losses.png", earlystopping_file="best_model.csv"):

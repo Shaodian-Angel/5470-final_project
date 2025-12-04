@@ -4,7 +4,7 @@ import time
 import heapq
 import torch
 import torch.nn as nn
-from utils import setup_logger, compute_metrics, relativeError
+from utils import setup_logger, evaluation_metrics, relativeError
 
 
 def test_model(model, loader, criterion, device, output_path='./'):
@@ -120,9 +120,9 @@ def test_model(model, loader, criterion, device, output_path='./'):
 
     # Compute and save performance metrics
     if isinstance(criterion, nn.MSELoss):
-        metrics = compute_metrics(test_true, test_pred)
+        metrics = evaluation_metrics(test_true, test_pred)
     else:
-        metrics = compute_metrics(test_true, test_pred, test_score)
+        metrics = evaluation_metrics(test_true, test_pred, test_score)
 
     metrics_path = os.path.join(output_path, 'metrics.txt')
     with open(metrics_path, "w") as f:
