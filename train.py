@@ -140,7 +140,7 @@ def train_model(
         results_path, os.path.join(results_path, "losses.log")
     )
 
-    ckpt_path = os.path.join(results_path, "model_earlystopping.pth")
+    ckpt_path = os.path.join(results_path, "best_model.pth")
     early_stopping = EarlyStopping(patience=patience, path=ckpt_path)
 
     for epoch in range(1, n_epochs + 1):

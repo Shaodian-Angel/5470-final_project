@@ -71,31 +71,43 @@ def compute_metrics(y_true, y_pred, y_scores=None):
     return metrics
 
 '''plot'''
-def plot_training_validation_loss(working_dir):
+def plot_losses(working_dir, log_filename="losses.log", plot_filename="losses.png", earlystopping_file="best_model.csv"):
     """
-    Plot training and validation loss from log file stored in the working directory.
+    Read a loss log from working_dir/log_filename and save a plot of training vs validation loss
+    to working_dir/plot_filename.
+
+    Expects a headerless CSV (comma- or whitespace-delimited) where:
+      - column 0 = epoch
+      - column 1 = training loss
+      - column 2 or 3 = validation loss (prefers column 3 if present, otherwise column 2)
     """
-    data_path = os.path.join(working_dir, "losses.log")
+    data_path = os.path.join(working_dir, log_filename)
+    plot_path = os.path.join(working_dir, plot_filename)
+
     df = pd.read_csv(data_path, header=None)
-    
-    epochs = df.iloc[:, 0].to_numpy()
-    train_loss = df.iloc[:, 1].to_numpy()
-    valid_loss = df.iloc[:, 3].to_numpy()
-    
-    plot_path = os.path.join(working_dir, "training_validation_loss.png")
 
-    fig, ax = plt.subplots(figsize=(10, 8))
-    ax.plot(epochs, train_loss, label='Training Loss')
-    ax.plot(epochs, valid_loss, label='Validation Loss')
+    train_loss = pd.to_numeric(df.iloc[:, 1]).to_numpy()
+    valid_loss = pd.to_numeric(df.iloc[:, 3]).to_numpy()
+    epochs = pd.to_numeric(df.iloc[:, 0]).to_numpy()
 
-    min_pos = valid_loss.argmin() + 1
-    ax.axvline(x=min_pos, linestyle='--', color='r', label='Early Stopping Checkpoint')
+    os.makedirs(working_dir, exist_ok=True)
 
-    ax.set_xlabel('Epochs')
-    ax.set_ylabel('Loss')
-    ax.set_xlim(1, len(train_loss) + 1)
-    ax.grid(True)
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.plot(epochs, train_loss, label="Training", marker=None)
+    ax.plot(epochs, valid_loss, label="Validation", marker=None)
+
+    best_epoch_df = pd.read_csv(os.path.join(working_dir, earlystopping_file))
+    best_epoch = best_epoch_df['best_epoch'].values[0]
+
+    ax.axvline(x=best_epoch, linestyle="--", color="r", label="Early Stopping")
+
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Loss")
+    ax.set_xlim(np.min(epochs), np.max(epochs))
+    ax.grid(True, linestyle="--", alpha=0.5)
     ax.legend()
     fig.tight_layout()
-    fig.savefig(plot_path, bbox_inches='tight')
+    fig.savefig(plot_path, bbox_inches="tight", dpi=150)
     plt.close(fig)
+
+    return plot_path
